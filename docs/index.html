@@ -10,38 +10,39 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
 </head>
 <body class="ems-body">
+<a href="#emsMain" class="skip-link">Skip to main solar dashboard</a>
 
 <!-- ══════════════════════════════════ SIDEBAR ══════════════════════════════════ -->
-<nav class="ems-sidebar" id="sidebar">
+<nav class="ems-sidebar" id="sidebar" role="navigation" aria-label="Main navigation menu">
   <div class="sidebar-logo">
     <span class="logo-sun">☀</span>
   </div>
-  <button class="nav-pill active" data-view="overview" title="Overview">
+  <button class="nav-pill active" data-view="overview" title="Overview" aria-label="View Overview Dashboard">
     <span class="nav-icon">⊞</span><span class="nav-label">Overview</span>
   </button>
-  <button class="nav-pill" data-view="map" title="City Map">
+  <button class="nav-pill" data-view="map" title="City Map" aria-label="View Kanpur City Solar Map">
     <span class="nav-icon">🗺</span><span class="nav-label">City Map</span>
   </button>
-  <button class="nav-pill" data-view="myplant" title="My Plant" id="navMyPlant">
+  <button class="nav-pill" data-view="myplant" title="My Plant" id="navMyPlant" aria-label="View My Personal Solar Plant">
     <span class="nav-icon">🏡</span><span class="nav-label">My Plant</span>
   </button>
-  <button class="nav-pill" data-view="admin" title="Admin" id="navAdmin">
+  <button class="nav-pill" data-view="admin" title="Admin" id="navAdmin" aria-label="View Admin Solar Fleet Management">
     <span class="nav-icon">🛠</span><span class="nav-label">Admin</span>
   </button>
-  <button class="nav-pill" data-view="developer" title="Developer" id="navDev">
+  <button class="nav-pill" data-view="developer" title="Developer" id="navDev" aria-label="View Developer Inverter Telemetry Console">
     <span class="nav-icon">💻</span><span class="nav-label">Dev</span>
   </button>
   <div class="sidebar-bottom">
-    <button class="nav-pill" id="btnLogout" title="Logout">
+    <button class="nav-pill" id="btnLogout" title="Logout" aria-label="Logout of SURYA-GRID">
       <span class="nav-icon">⏏</span><span class="nav-label">Logout</span>
     </button>
   </div>
 </nav>
 
 <!-- ══════════════════════════════════ TOPBAR ══════════════════════════════════ -->
-<header class="ems-topbar">
+<header class="ems-topbar" role="banner">
   <div class="topbar-left">
-    <button class="sidebar-toggle" id="sidebarToggle">☰</button>
+    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle navigation sidebar" aria-expanded="false">☰</button>
     <div class="topbar-brand">
       <span class="brand-title">SURYA-GRID</span>
       <span class="brand-sub">Kanpur Smart Solar EMS</span>
@@ -52,12 +53,12 @@
   <div class="topbar-right">
     <span class="topbar-load" id="loadTimeEl"></span>
     <span class="user-chip" id="userChip">—</span>
-    <button class="icon-btn" id="btnRefresh" title="Refresh data">↺</button>
+    <button class="icon-btn" id="btnRefresh" title="Refresh data" aria-label="Refresh live telemetry data">↺</button>
   </div>
 </header>
 
 <!-- ══════════════════════════════════ MAIN ══════════════════════════════════ -->
-<main class="ems-main" id="emsMain">
+<main class="ems-main" id="emsMain" role="main" tabindex="-1" aria-label="Solar energy management dashboard content">
 
   <!-- ───── LOADING OVERLAY ───── -->
   <div class="loading-overlay" id="loadingOverlay">
@@ -66,7 +67,7 @@
   </div>
 
   <!-- ───── VIEW: OVERVIEW ───── -->
-  <section class="view active" id="viewOverview">
+  <section class="view active" id="viewOverview" role="region" aria-label="Kanpur Solar Generation Overview">
 
     <!-- TOP ROW: status + energy network -->
     <div class="ems-grid-2-3">
@@ -277,7 +278,7 @@
   </section>
 
   <!-- ───── VIEW: CITY MAP ───── -->
-  <section class="view" id="viewMap">
+  <section class="view" id="viewMap" role="region" aria-label="Interactive Kanpur City Solar GIS Map">
     <div class="ems-panel panel-dark" style="height:100%">
       <div class="panel-header">
         <span class="panel-title">🗺 Kanpur City Solar Fleet Map</span>
@@ -412,7 +413,7 @@
   </section>
 
   <!-- ───── VIEW: ADMIN ───── -->
-  <section class="view" id="viewAdmin">
+  <section class="view" id="viewAdmin" role="region" aria-label="Administrator Meter and Plant Management Console">
     <div class="role-guard" id="adminGuard" style="display:none">
       <span class="guard-icon">🔒</span>
       <p>Admin access required</p>
@@ -494,7 +495,7 @@
   </section>
 
   <!-- ───── VIEW: DEVELOPER ───── -->
-  <section class="view" id="viewDeveloper">
+  <section class="view" id="viewDeveloper" role="region" aria-label="Developer Telemetry and Fault Diagnostic Console">
     <div class="role-guard" id="devGuard" style="display:none">
       <span class="guard-icon">🔒</span><p>Developer access required</p>
     </div>
