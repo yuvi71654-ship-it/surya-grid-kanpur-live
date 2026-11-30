@@ -182,15 +182,15 @@
       <!-- User login fields (username + password) -->
       <div id="userLoginFields" class="field-group">
         <label>Username</label>
-        <input type="text" id="usernameInput" placeholder="e.g. kanpur_user" autocomplete="username"/>
+        <input type="text" id="usernameInput" aria-label="Username" aria-required="true" placeholder="e.g. kanpur_user" autocomplete="username"/>
         <label>Password</label>
-        <input type="password" id="passwordInput" placeholder="Your password" autocomplete="current-password"/>
+        <input type="password" id="passwordInput" aria-label="User Password" aria-required="true" placeholder="Your password" autocomplete="current-password"/>
       </div>
 
       <!-- Admin / Developer login (password only) -->
       <div id="roleLoginFields" class="field-group" style="display:none;">
         <label id="rolePasswordLabel">Admin Password</label>
-        <input type="password" id="rolePasswordInput" placeholder="Enter shared role password" autocomplete="current-password"/>
+        <input type="password" id="rolePasswordInput" aria-label="Role Passkey" aria-required="true" placeholder="Enter shared role password" autocomplete="current-password"/>
       </div>
 
       <button class="btn-primary user" id="loginBtn" onclick="handleLogin()">🔓 Sign In as User</button>
@@ -213,11 +213,11 @@
       <div class="error-box" id="regError"></div>
       <div class="field-group">
         <label>Display Name</label>
-        <input type="text" id="regDisplayName" placeholder="e.g. Ramesh Gupta"/>
+        <input type="text" id="regDisplayName" aria-label="Full Display Name" aria-required="true" placeholder="e.g. Ramesh Gupta"/>
         <label>Username</label>
-        <input type="text" id="regUsername" placeholder="e.g. ramesh_gupta (lowercase)" autocomplete="username"/>
+        <input type="text" id="regUsername" aria-label="Registration Username" aria-required="true" placeholder="e.g. ramesh_gupta (lowercase)" autocomplete="username"/>
         <label>Password</label>
-        <input type="password" id="regPassword" placeholder="Min 4 characters" autocomplete="new-password"/>
+        <input type="password" id="regPassword" aria-label="Registration Password" aria-required="true" placeholder="Min 4 characters" autocomplete="new-password"/>
       </div>
       <button class="btn-primary user" onclick="handleRegister()">✅ Create Account &amp; Sign In</button>
       <div class="register-link" style="margin-top:.85rem;">
