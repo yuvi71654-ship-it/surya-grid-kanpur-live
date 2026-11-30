@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SURYA-GRID Kanpur — Sign In</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #040c18;
+      --panel: #0b1628;
+      --elevated: #0f2040;
+      --border: rgba(99,179,237,0.14);
+      --accent: #f59e0b;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --purple: #8b5cf6;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --error: #f87171;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+    body{display:grid;place-items:center;min-height:100vh;
+      background:
+        radial-gradient(ellipse 60% 60% at 20% 20%, rgba(245,158,11,.08) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 50% at 80% 80%, rgba(6,182,212,.07) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 40% at 60% 10%, rgba(139,92,246,.06) 0%, transparent 50%),
+        var(--bg);}
+
+    /* Animated grid lines */
+    .grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(99,179,237,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(99,179,237,.04) 1px,transparent 1px);background-size:48px 48px;animation:gridShift 20s linear infinite;pointer-events:none;}
+    @keyframes gridShift{0%{background-position:0 0}100%{background-position:48px 48px}}
+
+    .wrapper{position:relative;z-index:10;width:100%;max-width:1000px;padding:1.5rem;display:flex;gap:2rem;align-items:center;}
+
+    /* LEFT BRANDING */
+    .brand-side{flex:1.1;display:flex;flex-direction:column;gap:1.5rem;}
+    .logo-row{display:flex;align-items:center;gap:1rem;}
+    .logo-hex{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#ea580c);display:grid;place-items:center;font-size:1.6rem;box-shadow:0 0 30px rgba(245,158,11,.4);}
+    .logo-text{font-size:1.5rem;font-weight:800;letter-spacing:.05em;}
+    .logo-text span{color:var(--accent);}
+    .tagline{font-size:.82rem;color:var(--muted);}
+    .hero-title{font-size:2.4rem;font-weight:800;line-height:1.15;background:linear-gradient(135deg,#f1f5f9 30%,#06b6d4 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .hero-sub{font-size:.9rem;color:var(--muted);line-height:1.6;max-width:400px;}
+    .stats-row{display:flex;gap:1.5rem;flex-wrap:wrap;}
+    .stat-chip{background:var(--elevated);border:1px solid var(--border);border-radius:12px;padding:.65rem 1rem;}
+    .stat-val{font-size:1.3rem;font-weight:700;color:var(--accent);}
+    .stat-lbl{font-size:.72rem;color:var(--muted);margin-top:.1rem;}
+    .city-badge{display:inline-flex;align-items:center;gap:.45rem;font-size:.78rem;padding:.35rem .8rem;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);border-radius:999px;color:#6ee7b7;}
+    .city-dot{width:7px;height:7px;border-radius:50%;background:#10b981;animation:pulse 1.5s infinite;}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.4)}}
+
+    /* RIGHT FORM CARD */
+    .form-card{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:2rem;box-shadow:0 24px 64px rgba(0,0,0,.5);backdrop-filter:blur(12px);}
+    .form-title{font-size:1.3rem;font-weight:700;margin-bottom:.3rem;}
+    .form-sub{font-size:.8rem;color:var(--muted);margin-bottom:1.5rem;}
+
+    /* Role Selector */
+    .role-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-bottom:1.5rem;}
+    .role-btn{position:relative;border:1px solid var(--border);background:var(--elevated);border-radius:12px;padding:.8rem .4rem;text-align:center;cursor:pointer;transition:.2s ease;user-select:none;}
+    .role-btn:hover{border-color:rgba(99,179,237,.35);}
+    .role-btn.selected{background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(245,158,11,.08));border-color:var(--accent);}
+    .role-btn.selected .role-icon{filter:drop-shadow(0 0 6px var(--accent));}
+    .role-icon{font-size:1.5rem;margin-bottom:.35rem;display:block;}
+    .role-name{font-size:.8rem;font-weight:600;}
+    .role-desc{font-size:.68rem;color:var(--muted);margin-top:.15rem;}
+    .role-btn[data-role="user"].selected{background:linear-gradient(135deg,rgba(16,185,129,.18),rgba(16,185,129,.06));border-color:var(--green);}
+    .role-btn[data-role="admin"].selected{background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(245,158,11,.06));border-color:var(--accent);}
+    .role-btn[data-role="developer"].selected{background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(139,92,246,.06));border-color:var(--purple);}
+
+    /* Form fields */
+    .field-group{display:flex;flex-direction:column;gap:.6rem;margin-bottom:1rem;}
+    label{font-size:.78rem;color:var(--muted);}
+    input{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:9px;padding:.65rem .85rem;color:var(--text);font-family:inherit;font-size:.86rem;width:100%;transition:.2s;}
+    input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,158,11,.12);}
+    input::placeholder{color:rgba(148,163,184,.5);}
+
+    .btn-primary{width:100%;padding:.8rem;border:none;border-radius:10px;font-size:.93rem;font-weight:700;cursor:pointer;transition:.2s;letter-spacing:.02em;}
+    .btn-primary.user{background:linear-gradient(135deg,#059669,#10b981);color:#fff;box-shadow:0 4px 20px rgba(16,185,129,.35);}
+    .btn-primary.admin{background:linear-gradient(135deg,#d97706,#f59e0b);color:#0b1120;box-shadow:0 4px 20px rgba(245,158,11,.35);}
+    .btn-primary.developer{background:linear-gradient(135deg,#7c3aed,#8b5cf6);color:#fff;box-shadow:0 4px 20px rgba(139,92,246,.35);}
+    .btn-primary:hover{transform:translateY(-1px);filter:brightness(1.08);}
+    .btn-primary:active{transform:translateY(0);}
+
+    .register-link{text-align:center;font-size:.78rem;color:var(--muted);margin-top:.85rem;}
+    .register-link a{color:var(--cyan);cursor:pointer;text-decoration:none;}
+    .register-link a:hover{text-decoration:underline;}
+
+    .error-box{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);border-radius:9px;padding:.6rem .85rem;color:var(--error);font-size:.8rem;margin-bottom:.75rem;display:none;}
+    .error-box.show{display:block;}
+    .success-box{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.35);border-radius:9px;padding:.6rem .85rem;color:#6ee7b7;font-size:.8rem;margin-bottom:.75rem;display:none;}
+    .success-box.show{display:block;}
+
+    .divider{display:flex;align-items:center;gap:.75rem;margin:.85rem 0;color:var(--muted);font-size:.75rem;}
+    .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+    .demo-hint{background:rgba(6,182,212,.07);border:1px solid rgba(6,182,212,.2);border-radius:9px;padding:.6rem .85rem;font-size:.74rem;color:#67e8f9;margin-top:.75rem;line-height:1.5;}
+    .demo-hint code{background:rgba(6,182,212,.15);padding:.05rem .3rem;border-radius:4px;font-family:'JetBrains Mono',monospace;}
+
+    /* Register form toggle */
+    #registerForm{display:none;}
+    #registerForm.active{display:block;}
+    #loginFormContent{display:block;}
+    #loginFormContent.hidden{display:none;}
+
+    @media(max-width:720px){
+      .wrapper{flex-direction:column;overflow:auto;height:100vh;padding:1rem;}
+      html,body{overflow:auto;}
+      .brand-side{order:2;}
+      .form-card{order:1;width:100%;}
+      .hero-title{font-size:1.6rem;}
+    }
+  </style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<div class="wrapper">
+  <!-- BRAND SIDE -->
+  <div class="brand-side">
+    <div class="logo-row">
+      <div class="logo-hex">☀</div>
+      <div>
+        <div class="logo-text">SURYA-<span>GRID</span></div>
+        <div class="tagline">Smart Solar Telemetry &amp; Grid Operations</div>
+      </div>
+    </div>
+
+    <div class="city-badge">
+      <span class="city-dot"></span>
+      Kanpur, Uttar Pradesh — Live Grid Monitoring
+    </div>
+
+    <h1 class="hero-title">Urban Solar<br/>Intelligence<br/>Platform</h1>
+    <p class="hero-sub">Real-time inverter telemetry, city-wide solar fleet monitoring, smart meter data management, and AI-powered fault classification — all in one unified dashboard.</p>
+
+    <div class="stats-row">
+      <div class="stat-chip">
+        <div class="stat-val">6</div>
+        <div class="stat-lbl">Kanpur Grid Plants</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-val">1225</div>
+        <div class="stat-lbl">Total kWp Installed</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-val">0.82</div>
+        <div class="stat-lbl">kg CO₂/kWh Saved</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORM CARD -->
+  <div class="form-card">
+    <div class="form-title">Select Your Role</div>
+    <p class="form-sub">Choose how you want to access SURYA-GRID Kanpur</p>
+
+    <div class="role-grid">
+      <div class="role-btn selected" data-role="user" onclick="selectRole('user')">
+        <span class="role-icon">🏡</span>
+        <div class="role-name">User</div>
+        <div class="role-desc">My Plant &amp; Meters</div>
+      </div>
+      <div class="role-btn" data-role="admin" onclick="selectRole('admin')">
+        <span class="role-icon">🛠</span>
+        <div class="role-name">Admin</div>
+        <div class="role-desc">Fleet Management</div>
+      </div>
+      <div class="role-btn" data-role="developer" onclick="selectRole('developer')">
+        <span class="role-icon">💻</span>
+        <div class="role-name">Developer</div>
+        <div class="role-desc">Telemetry &amp; Faults</div>
+      </div>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="loginFormContent">
+      <div class="error-box" id="loginError"></div>
+      <div class="success-box" id="loginSuccess"></div>
+
+      <!-- User login fields (username + password) -->
+      <div id="userLoginFields" class="field-group">
+        <label>Username</label>
+        <input type="text" id="usernameInput" placeholder="e.g. kanpur_user" autocomplete="username"/>
+        <label>Password</label>
+        <input type="password" id="passwordInput" placeholder="Your password" autocomplete="current-password"/>
+      </div>
+
+      <!-- Admin / Developer login (password only) -->
+      <div id="roleLoginFields" class="field-group" style="display:none;">
+        <label id="rolePasswordLabel">Admin Password</label>
+        <input type="password" id="rolePasswordInput" placeholder="Enter shared role password" autocomplete="current-password"/>
+      </div>
+
+      <button class="btn-primary user" id="loginBtn" onclick="handleLogin()">🔓 Sign In as User</button>
+
+      <div class="register-link" id="registerLinkRow">
+        New user? <a onclick="toggleRegister(true)">Create an account</a>
+      </div>
+
+      <div class="demo-hint" id="demoHint">
+        <strong>Demo credentials —</strong><br/>
+        User: <code>kanpur_user</code> / <code>surya-user-123</code><br/>
+        Admin: <code>surya-admin-change-me</code><br/>
+        Developer: <code>surya-dev-change-me</code>
+      </div>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="registerForm">
+      <div class="divider">Create New User Account</div>
+      <div class="error-box" id="regError"></div>
+      <div class="field-group">
+        <label>Display Name</label>
+        <input type="text" id="regDisplayName" placeholder="e.g. Ramesh Gupta"/>
+        <label>Username</label>
+        <input type="text" id="regUsername" placeholder="e.g. ramesh_gupta (lowercase)" autocomplete="username"/>
+        <label>Password</label>
+        <input type="password" id="regPassword" placeholder="Min 4 characters" autocomplete="new-password"/>
+      </div>
+      <button class="btn-primary user" onclick="handleRegister()">✅ Create Account &amp; Sign In</button>
+      <div class="register-link" style="margin-top:.85rem;">
+        Already have an account? <a onclick="toggleRegister(false)">Sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  const TOKEN_KEY = 'surya_grid_auth_token';
+  const ROLE_KEY  = 'surya_grid_auth_role';
+  const USER_KEY  = 'surya_grid_username';
+  const NAME_KEY  = 'surya_grid_display_name';
+
+  function getApiBase() {
+    const override = localStorage.getItem('surya_grid_api_base_url');
+    if (override) return override.replace(/\/+$/, '');
+    const { hostname, protocol, port } = window.location;
+    if (hostname === '127.0.0.1' || hostname === 'localhost') {
+      return port === '8000' ? '' : `${protocol}//${hostname}:8000`;
+    }
+    return localStorage.getItem('surya_grid_api_base_url') || '';
+  }
+
+  // Redirect if already logged in
+  const existing = sessionStorage.getItem(TOKEN_KEY);
+  if (existing) { window.location.href = 'index.html'; }
+
+  let currentRole = 'user';
+
+  window.selectRole = function(role) {
+    currentRole = role;
+    document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('selected'));
+    document.querySelector(`[data-role="${role}"]`).classList.add('selected');
+
+    const btn = document.getElementById('loginBtn');
+    const userFields = document.getElementById('userLoginFields');
+    const roleFields = document.getElementById('roleLoginFields');
+    const registerRow = document.getElementById('registerLinkRow');
+    const demo = document.getElementById('demoHint');
+
+    btn.className = `btn-primary ${role}`;
+    const labels = { user: '🏡 Sign In as User', admin: '🛠 Enter Admin Dashboard', developer: '💻 Enter Developer Console' };
+    btn.textContent = labels[role];
+
+    if (role === 'user') {
+      userFields.style.display = 'flex';
+      roleFields.style.display = 'none';
+      registerRow.style.display = '';
+      demo.style.display = '';
+    } else {
+      userFields.style.display = 'none';
+      roleFields.style.display = 'flex';
+      registerRow.style.display = 'none';
+      demo.style.display = '';
+      document.getElementById('rolePasswordLabel').textContent = role === 'admin' ? 'Admin Password' : 'Developer Password';
+    }
+    document.getElementById('loginError').classList.remove('show');
+    toggleRegister(false);
+  };
+
+  window.toggleRegister = function(show) {
+    document.getElementById('registerForm').style.display = show ? 'block' : 'none';
+    document.getElementById('loginFormContent').style.display = show ? 'none' : 'block';
+  };
+
+  async function apiPost(path, body) {
+    const res = await fetch(`${getApiBase()}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  function saveAuth(data) {
+    sessionStorage.setItem(TOKEN_KEY, data.token);
+    sessionStorage.setItem(ROLE_KEY, data.role);
+    sessionStorage.setItem(USER_KEY, data.username || data.role);
+    sessionStorage.setItem(NAME_KEY, data.display_name || data.role);
+  }
+
+  window.handleLogin = async function() {
+    const errEl = document.getElementById('loginError');
+    errEl.classList.remove('show');
+    try {
+      let body;
+      if (currentRole === 'user') {
+        body = {
+          role: 'user',
+          username: document.getElementById('usernameInput').value.trim(),
+          password: document.getElementById('passwordInput').value,
+        };
+      } else {
+        body = {
+          role: currentRole,
+          password: document.getElementById('rolePasswordInput').value,
+        };
+      }
+      const data = await apiPost('/api/auth/login', body);
+      saveAuth(data);
+      window.location.href = 'index.html';
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.add('show');
+    }
+  };
+
+  window.handleRegister = async function() {
+    const errEl = document.getElementById('regError');
+    errEl.classList.remove('show');
+    try {
+      const data = await apiPost('/api/auth/register', {
+        username: document.getElementById('regUsername').value.trim(),
+        display_name: document.getElementById('regDisplayName').value.trim(),
+        password: document.getElementById('regPassword').value,
+      });
+      saveAuth(data);
+      window.location.href = 'index.html';
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.add('show');
+    }
+  };
+
+  // Allow Enter key to submit
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (document.getElementById('registerForm').style.display !== 'none') {
+        handleRegister();
+      } else {
+        handleLogin();
+      }
+    }
+  });
+</script>
+</body>
+</html>

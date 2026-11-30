@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SURYA-GRID Kanpur — Solar EMS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="styles.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+</head>
+<body class="ems-body">
+
+<!-- ══════════════════════════════════ SIDEBAR ══════════════════════════════════ -->
+<nav class="ems-sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <span class="logo-sun">☀</span>
+  </div>
+  <button class="nav-pill active" data-view="overview" title="Overview">
+    <span class="nav-icon">⊞</span><span class="nav-label">Overview</span>
+  </button>
+  <button class="nav-pill" data-view="map" title="City Map">
+    <span class="nav-icon">🗺</span><span class="nav-label">City Map</span>
+  </button>
+  <button class="nav-pill" data-view="myplant" title="My Plant" id="navMyPlant">
+    <span class="nav-icon">🏡</span><span class="nav-label">My Plant</span>
+  </button>
+  <button class="nav-pill" data-view="admin" title="Admin" id="navAdmin">
+    <span class="nav-icon">🛠</span><span class="nav-label">Admin</span>
+  </button>
+  <button class="nav-pill" data-view="developer" title="Developer" id="navDev">
+    <span class="nav-icon">💻</span><span class="nav-label">Dev</span>
+  </button>
+  <div class="sidebar-bottom">
+    <button class="nav-pill" id="btnLogout" title="Logout">
+      <span class="nav-icon">⏏</span><span class="nav-label">Logout</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════ TOPBAR ══════════════════════════════════ -->
+<header class="ems-topbar">
+  <div class="topbar-left">
+    <button class="sidebar-toggle" id="sidebarToggle">☰</button>
+    <div class="topbar-brand">
+      <span class="brand-title">SURYA-GRID</span>
+      <span class="brand-sub">Kanpur Smart Solar EMS</span>
+    </div>
+    <span class="city-badge">📍 Kanpur</span>
+    <span class="mode-pill simulation" id="modePill">SIM</span>
+  </div>
+  <div class="topbar-right">
+    <span class="topbar-load" id="loadTimeEl"></span>
+    <span class="user-chip" id="userChip">—</span>
+    <button class="icon-btn" id="btnRefresh" title="Refresh data">↺</button>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════ MAIN ══════════════════════════════════ -->
+<main class="ems-main" id="emsMain">
+
+  <!-- ───── LOADING OVERLAY ───── -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+    <p>Loading Solar Data…</p>
+  </div>
+
+  <!-- ───── VIEW: OVERVIEW ───── -->
+  <section class="view active" id="viewOverview">
+
+    <!-- TOP ROW: status + energy network -->
+    <div class="ems-grid-2-3">
+
+      <!-- Platform Operation Status -->
+      <div class="ems-panel panel-green" id="panelStatus">
+        <div class="panel-header">
+          <span class="panel-title">Platform Operation Status</span>
+          <span class="panel-sub">Fleet availability</span>
+        </div>
+        <div class="state-row">
+          <span class="status-dot green pulse"></span>
+          <div>
+            <div class="state-name" id="stateNameEl">State 1</div>
+            <div class="state-desc">Normal operation</div>
+          </div>
+          <span class="state-badge green" id="stateBadge">LIVE</span>
+        </div>
+        <div class="export-row">
+          <span>Fleet Utilisation</span>
+          <span id="utilPct">—</span>
+        </div>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill green" id="utilBar" style="width:0%"></div>
+        </div>
+        <hr class="panel-divider"/>
+        <div class="connected-header">
+          <span>Connected Plants <span class="dot-live"></span> Live</span>
+          <span class="connected-count" id="connectedCount">—</span>
+        </div>
+        <div class="device-list" id="deviceList">
+          <div class="device-row"><span class="d-icon inv">⚡</span>Inverters<span class="d-count" id="cntInverters">—</span></div>
+          <div class="device-row"><span class="d-icon bess">🔋</span>Plants Online<span class="d-count" id="cntOnline">—</span></div>
+          <div class="device-row"><span class="d-icon meter">📊</span>Readings Today<span class="d-count" id="cntReadings">—</span></div>
+        </div>
+      </div>
+
+      <!-- Carbon Impact + Yield Signal -->
+      <div class="ems-col-stack">
+        <div class="ems-row-2">
+          <!-- Carbon Impact -->
+          <div class="ems-panel panel-dark" id="panelCarbon">
+            <div class="panel-header"><span class="panel-title">Carbon Impact</span>
+              <span class="tab-group"><button class="tab-btn active">1D</button><button class="tab-btn">7D</button></span>
+            </div>
+            <div class="carbon-row">
+              <div class="carbon-stat">
+                <div class="cs-label">Energy Saved</div>
+                <div class="cs-val green" id="carbonKwh">—</div>
+                <div class="cs-unit">kWh</div>
+              </div>
+              <div class="carbon-stat">
+                <div class="cs-label">CO₂ Avoided</div>
+                <div class="cs-val cyan" id="carbonCo2">—</div>
+                <div class="cs-unit">kg CO₂</div>
+              </div>
+            </div>
+            <div class="carbon-bar-track">
+              <div class="carbon-bar-fill" id="carbonBar" style="width:72%"></div>
+            </div>
+            <div class="carbon-label-row"><span class="green-text">99.9%</span> to 100% green</div>
+          </div>
+
+          <!-- Yield Signal -->
+          <div class="ems-panel panel-dark" id="panelYield">
+            <div class="panel-header"><span class="panel-title">Yield Signal</span><span class="panel-sub">Communication quality</span></div>
+            <div class="gauge-container">
+              <canvas id="gaugeCanvas" width="140" height="90"></canvas>
+              <div class="gauge-pct" id="gaugePct">—%</div>
+            </div>
+            <div class="gauge-footer">
+              <span class="gauge-updated" id="gaugeUpdated">Last updated: —</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fire / Alert Status -->
+        <div class="ems-panel panel-dark fire-panel" id="panelAlerts">
+          <div class="panel-header"><span class="panel-title">System Alert Status</span><span class="panel-sub">Battery safety monitoring</span></div>
+          <div class="fire-status" id="fireStatus">
+            <span class="fire-ok-icon">✅</span>
+            <div>
+              <div class="fire-ok-text" id="fireStatusText">All Systems Normal</div>
+              <div class="fire-ok-sub">No active alarms</div>
+            </div>
+          </div>
+          <div class="fire-footer" id="fireFooter">Last checked: —</div>
+        </div>
+      </div>
+
+      <!-- Energy Network (right, full height) -->
+      <div class="ems-panel panel-dark energy-network-panel" id="panelEnergyNet">
+        <div class="panel-header">
+          <span class="panel-title">Energy Network</span>
+          <span class="panel-sub">Live microgrid asset topology</span>
+        </div>
+        <div class="energy-topology" id="energyTopology">
+          <!-- Rendered by JS -->
+          <div class="topo-grid">
+            <div class="topo-node node-grid" id="topoGrid">
+              <div class="node-icon">🔌</div>
+              <div class="node-val" id="topoGridKw">—</div>
+              <div class="node-name">Grid</div>
+            </div>
+            <div class="topo-center">
+              <div class="factory-icon">🏭</div>
+              <div class="topo-load">
+                <div class="load-label">Total Load</div>
+                <div class="load-val" id="topoLoad">—</div>
+              </div>
+            </div>
+            <div class="topo-node node-ev" id="topoEV">
+              <div class="node-icon">🔋</div>
+              <div class="node-val" id="topoEvKw">Offline</div>
+              <div class="node-name">Storage</div>
+            </div>
+            <div class="topo-node node-pv" id="topoPV">
+              <div class="node-icon">☀</div>
+              <div class="node-val" id="topoPvKw">—</div>
+              <div class="node-name">PV Inverter</div>
+            </div>
+            <div class="topo-node node-heat" id="topoHeat">
+              <div class="node-icon">💧</div>
+              <div class="node-val" id="topoHeatKw">Offline</div>
+              <div class="node-name">Heat Pump</div>
+            </div>
+          </div>
+          <!-- animated flow lines -->
+          <svg class="flow-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+                <path d="M0,0 L6,3 L0,6 Z" fill="#00e5ff" opacity="0.8"/>
+              </marker>
+            </defs>
+            <line x1="160" y1="30" x2="160" y2="85" class="flow-line" marker-end="url(#arr)"/>
+            <line x1="160" y1="115" x2="160" y2="170" class="flow-line" marker-end="url(#arr)"/>
+            <line x1="80" y1="100" x2="130" y2="100" class="flow-line" marker-end="url(#arr)"/>
+            <line x1="190" y1="100" x2="240" y2="100" class="flow-line" marker-end="url(#arr)"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE ROW: Weather + Daily Gen + Gen Trend -->
+    <div class="ems-grid-3">
+      <!-- Weather -->
+      <div class="ems-panel panel-dark weather-panel">
+        <div class="panel-header"><span class="panel-title">Weather — Kanpur</span><span class="panel-sub">Solar index</span></div>
+        <div class="weather-strip" id="weatherStrip">
+          <div class="weather-day"><div class="wd-time">Now</div><div class="wd-icon">☀</div><div class="wd-temp">32°</div><div class="wd-solar">Solar: High</div></div>
+          <div class="weather-day"><div class="wd-time">12:00</div><div class="wd-icon">🌤</div><div class="wd-temp">35°</div><div class="wd-solar">Moderate</div></div>
+          <div class="weather-day"><div class="wd-time">15:00</div><div class="wd-icon">🌥</div><div class="wd-temp">33°</div><div class="wd-solar">Partial</div></div>
+          <div class="weather-day"><div class="wd-time">18:00</div><div class="wd-icon">🌇</div><div class="wd-temp">29°</div><div class="wd-solar">Low</div></div>
+          <div class="weather-day"><div class="wd-time">21:00</div><div class="wd-icon">🌙</div><div class="wd-temp">25°</div><div class="wd-solar">None</div></div>
+        </div>
+      </div>
+
+      <!-- Daily Power Generation -->
+      <div class="ems-panel panel-dark">
+        <div class="panel-header"><span class="panel-title">Daily Power Generation</span></div>
+        <div class="daily-gen-list" id="dailyGenList">
+          <div class="dg-row"><span>Today</span><span class="dg-val cyan" id="dgToday">— kWh</span></div>
+          <div class="dg-row"><span>Yesterday</span><span class="dg-val purple" id="dgYesterday">— kWh</span></div>
+          <div class="dg-row"><span>Difference</span><span class="dg-val" id="dgDiff">—</span></div>
+        </div>
+        <canvas id="dailyBarChart" height="80"></canvas>
+      </div>
+
+      <!-- Power Generation Trend -->
+      <div class="ems-panel panel-dark">
+        <div class="panel-header"><span class="panel-title">Power Generation Trend</span></div>
+        <div class="daily-gen-list">
+          <div class="dg-row"><span>This Month</span><span class="dg-val cyan" id="trendMonth">— kWh</span></div>
+          <div class="dg-row"><span>Last Month</span><span class="dg-val purple" id="trendLastMonth">— kWh</span></div>
+          <div class="dg-row"><span>Change</span><span class="dg-val green" id="trendDiff">—</span></div>
+        </div>
+        <canvas id="trendLineChart" height="80"></canvas>
+      </div>
+    </div>
+
+    <!-- BOTTOM ROW: Power chart + Energy comparison + Hourly curve -->
+    <div class="ems-grid-3">
+      <div class="ems-panel panel-dark">
+        <div class="panel-header">
+          <span class="panel-title">Power — Today vs Yesterday</span>
+          <span class="tab-group"><button class="tab-btn active">1D</button><button class="tab-btn">7D</button><button class="tab-btn">30D</button></span>
+        </div>
+        <canvas id="powerCompareChart" height="100"></canvas>
+        <div class="chart-legend"><span class="leg-dot purple"></span>Yesterday <span class="leg-dot cyan"></span>Today</div>
+      </div>
+      <div class="ems-panel panel-dark">
+        <div class="panel-header">
+          <span class="panel-title">Energy Comparison</span>
+          <span class="tab-group"><button class="tab-btn active">1D</button><button class="tab-btn">7D</button><button class="tab-btn">30D</button></span>
+        </div>
+        <canvas id="energyCompareChart" height="100"></canvas>
+        <div class="chart-legend"><span class="leg-dot green"></span>Green Exported <span class="leg-dot red"></span>Grid Imported</div>
+      </div>
+      <div class="ems-panel panel-dark">
+        <div class="panel-header">
+          <span class="panel-title">Hourly Power Generation Curve</span>
+        </div>
+        <canvas id="hourlyChart" height="100"></canvas>
+        <div class="chart-legend"><span class="leg-dot purple"></span>Yesterday <span class="leg-dot cyan"></span>Today</div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ───── VIEW: CITY MAP ───── -->
+  <section class="view" id="viewMap">
+    <div class="ems-panel panel-dark" style="height:100%">
+      <div class="panel-header">
+        <span class="panel-title">🗺 Kanpur City Solar Fleet Map</span>
+        <div class="map-controls">
+          <button class="ctrl-btn active" id="btnZoneAll">All Zones</button>
+          <select class="ctrl-select" id="zoneFilter">
+            <option value="">— Filter by Zone —</option>
+          </select>
+          <button class="ctrl-btn" id="btnTileStreet">Street</button>
+          <button class="ctrl-btn" id="btnTileDark">Dark</button>
+        </div>
+      </div>
+      <div id="cityMap" class="map-container"></div>
+      <div class="zone-cards" id="zoneCards"></div>
+    </div>
+  </section>
+
+  <!-- ───── VIEW: MY PLANT (User role) ───── -->
+  <section class="view" id="viewMyPlant">
+    <div class="user-welcome-banner" id="userWelcomeBanner">
+      <span class="welcome-icon">🏡</span>
+      <div>
+        <div class="welcome-name" id="welcomeName">Welcome!</div>
+        <div class="welcome-sub">Your Personal Solar Plant Dashboard</div>
+      </div>
+    </div>
+
+    <!-- My KPI strip -->
+    <div class="kpi-strip" id="myKpiStrip">
+      <div class="kpi-card"><div class="kpi-icon">⚡</div><div class="kpi-val" id="myLiveKw">—</div><div class="kpi-label">Live Output kW</div></div>
+      <div class="kpi-card"><div class="kpi-icon">📅</div><div class="kpi-val cyan" id="myTodayKwh">—</div><div class="kpi-label">Today kWh</div></div>
+      <div class="kpi-card"><div class="kpi-icon">📈</div><div class="kpi-val green" id="myLifetimeKwh">—</div><div class="kpi-label">Lifetime kWh</div></div>
+      <div class="kpi-card"><div class="kpi-icon">🌿</div><div class="kpi-val lime" id="myCo2">—</div><div class="kpi-label">CO₂ Saved kg</div></div>
+    </div>
+
+    <div class="ems-grid-2">
+      <!-- My Plant Status -->
+      <div class="ems-panel panel-green">
+        <div class="panel-header"><span class="panel-title">My Plant Status</span></div>
+        <div id="myPlantStatus">
+          <div class="no-plant-msg" id="noPlantMsg">
+            <span>🌱</span> No personal plant registered yet.
+          </div>
+          <div id="myPlantDetail" style="display:none">
+            <div class="plant-stat-row"><span>Plant ID</span><span class="psr-val" id="psrId">—</span></div>
+            <div class="plant-stat-row"><span>Name</span><span class="psr-val" id="psrName">—</span></div>
+            <div class="plant-stat-row"><span>Zone</span><span class="psr-val" id="psrZone">—</span></div>
+            <div class="plant-stat-row"><span>Capacity</span><span class="psr-val" id="psrCap">—</span></div>
+            <div class="plant-stat-row"><span>Status</span><span class="status-badge green" id="psrStatus">Online</span></div>
+            <div class="plant-stat-row"><span>Last Reading</span><span class="psr-val" id="psrLast">—</span></div>
+          </div>
+        </div>
+        <button class="form-btn secondary" id="btnDeleteMyPlant" style="display:none;margin-top:12px">🗑 Remove My Plant</button>
+      </div>
+
+      <!-- Add Meter Reading -->
+      <div class="ems-panel panel-dark">
+        <div class="panel-header"><span class="panel-title">📊 Add Meter Reading</span></div>
+        <div id="meterFormArea">
+          <div class="no-plant-msg" id="noPlantMsgMeter">Register a plant first to add readings.</div>
+          <form id="myMeterForm" style="display:none" class="ems-form">
+            <div class="form-row">
+              <label>Date</label>
+              <input type="date" id="meterDate" class="form-input" required/>
+            </div>
+            <div class="form-row">
+              <label>Energy (kWh)</label>
+              <input type="number" step="0.01" id="meterKwh" placeholder="e.g. 12.5" class="form-input" required/>
+            </div>
+            <div class="form-row">
+              <label>Peak Power (kW)</label>
+              <input type="number" step="0.01" id="meterPeak" placeholder="e.g. 3.2" class="form-input"/>
+            </div>
+            <button type="submit" class="form-btn primary">➕ Add Reading</button>
+          </form>
+        </div>
+        <div class="success-msg" id="meterSuccess"></div>
+      </div>
+    </div>
+
+    <!-- My Readings Table -->
+    <div class="ems-panel panel-dark">
+      <div class="panel-header"><span class="panel-title">📋 My Meter Readings (Last 14 Days)</span></div>
+      <div class="table-wrap">
+        <table class="ems-table" id="myReadingsTable">
+          <thead><tr><th>Date</th><th>Energy (kWh)</th><th>Peak (kW)</th><th>Actions</th></tr></thead>
+          <tbody id="myReadingsTbody"><tr><td colspan="4" class="empty-row">No readings yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- My Energy Chart -->
+    <div class="ems-panel panel-dark">
+      <div class="panel-header"><span class="panel-title">📉 My Energy Trend (14 Days)</span></div>
+      <canvas id="myEnergyChart" height="80"></canvas>
+    </div>
+
+    <!-- Register My Plant -->
+    <div class="ems-panel panel-dark">
+      <div class="panel-header"><span class="panel-title">🌱 Register / Update My Plant</span></div>
+      <form id="registerPlantForm" class="ems-form grid-2col">
+        <div class="form-row">
+          <label>Plant Name</label>
+          <input type="text" id="rpName" placeholder="e.g. My Rooftop Solar" class="form-input"/>
+        </div>
+        <div class="form-row">
+          <label>Zone / Area</label>
+          <input type="text" id="rpZone" placeholder="e.g. Kakadeo" class="form-input"/>
+        </div>
+        <div class="form-row">
+          <label>Capacity (kWp)</label>
+          <input type="number" step="0.1" id="rpCap" placeholder="e.g. 5.0" class="form-input"/>
+        </div>
+        <div class="form-row">
+          <label>Latitude</label>
+          <input type="number" step="0.0001" id="rpLat" placeholder="26.xxxx" class="form-input"/>
+        </div>
+        <div class="form-row">
+          <label>Longitude</label>
+          <input type="number" step="0.0001" id="rpLon" placeholder="80.xxxx" class="form-input"/>
+        </div>
+        <div class="form-row">
+          <label>SolaX Serial (optional)</label>
+          <input type="text" id="rpSolax" placeholder="Leave blank to skip" class="form-input"/>
+        </div>
+        <button type="button" id="btnPickMyMap" class="form-btn secondary">📍 Pick on Map</button>
+        <button type="submit" class="form-btn primary">🌱 Register Plant</button>
+      </form>
+      <div id="myPickMap" style="height:220px;display:none;margin-top:12px;border-radius:8px;overflow:hidden;"></div>
+      <div class="success-msg" id="plantSuccess"></div>
+    </div>
+  </section>
+
+  <!-- ───── VIEW: ADMIN ───── -->
+  <section class="view" id="viewAdmin">
+    <div class="role-guard" id="adminGuard" style="display:none">
+      <span class="guard-icon">🔒</span>
+      <p>Admin access required</p>
+    </div>
+    <div id="adminContent">
+      <!-- KPI strip -->
+      <div class="kpi-strip" id="adminKpiStrip">
+        <div class="kpi-card"><div class="kpi-icon">🌞</div><div class="kpi-val" id="adTotalKw">—</div><div class="kpi-label">Total Output kW</div></div>
+        <div class="kpi-card"><div class="kpi-icon">⚡</div><div class="kpi-val cyan" id="adTodayKwh">—</div><div class="kpi-label">Today kWh</div></div>
+        <div class="kpi-card"><div class="kpi-icon">🏭</div><div class="kpi-val green" id="adPlants">—</div><div class="kpi-label">Plants Active</div></div>
+        <div class="kpi-card"><div class="kpi-icon">🌿</div><div class="kpi-val lime" id="adCo2">—</div><div class="kpi-label">CO₂ Saved kg</div></div>
+      </div>
+
+      <div class="ems-grid-2">
+        <!-- Fleet Status Table -->
+        <div class="ems-panel panel-dark">
+          <div class="panel-header"><span class="panel-title">🏭 Fleet Status</span></div>
+          <div class="table-wrap">
+            <table class="ems-table" id="fleetTable">
+              <thead><tr><th>Plant</th><th>Zone</th><th>Cap kWp</th><th>Today kWh</th><th>Status</th></tr></thead>
+              <tbody id="fleetTbody"><tr><td colspan="5" class="empty-row">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Add Meter Reading (Admin) -->
+        <div class="ems-panel panel-dark">
+          <div class="panel-header"><span class="panel-title">➕ Admin: Add Meter Reading</span></div>
+          <form id="adminMeterForm" class="ems-form">
+            <div class="form-row">
+              <label>Plant</label>
+              <select id="adminPlantSelect" class="form-input"></select>
+            </div>
+            <div class="form-row">
+              <label>Date</label>
+              <input type="date" id="adminMeterDate" class="form-input" required/>
+            </div>
+            <div class="form-row">
+              <label>Energy (kWh)</label>
+              <input type="number" step="0.01" id="adminMeterKwh" placeholder="e.g. 55.0" class="form-input" required/>
+            </div>
+            <div class="form-row">
+              <label>Peak Power (kW)</label>
+              <input type="number" step="0.01" id="adminMeterPeak" placeholder="e.g. 8.5" class="form-input"/>
+            </div>
+            <button type="submit" class="form-btn primary">➕ Add</button>
+          </form>
+          <div class="success-msg" id="adminMeterSuccess"></div>
+        </div>
+      </div>
+
+      <!-- Add Plant (Admin) -->
+      <div class="ems-panel panel-dark">
+        <div class="panel-header"><span class="panel-title">🏭 Add System Plant</span></div>
+        <form id="adminAddPlantForm" class="ems-form grid-2col">
+          <div class="form-row"><label>Plant ID</label><input type="text" id="apId" placeholder="e.g. knp-rooftop-07" class="form-input"/></div>
+          <div class="form-row"><label>Name</label><input type="text" id="apName" placeholder="Solar Plant Name" class="form-input"/></div>
+          <div class="form-row"><label>Zone</label><input type="text" id="apZone" placeholder="e.g. Panki" class="form-input"/></div>
+          <div class="form-row"><label>Capacity kWp</label><input type="number" step="0.1" id="apCap" class="form-input"/></div>
+          <div class="form-row"><label>Latitude</label><input type="number" step="0.0001" id="apLat" class="form-input"/></div>
+          <div class="form-row"><label>Longitude</label><input type="number" step="0.0001" id="apLon" class="form-input"/></div>
+          <div class="form-row"><label>SolaX Serial</label><input type="text" id="apSolax" class="form-input"/></div>
+          <button type="submit" class="form-btn primary">🏭 Add Plant</button>
+        </form>
+        <div class="success-msg" id="adminPlantSuccess"></div>
+      </div>
+
+      <!-- Recent Readings (Admin) -->
+      <div class="ems-panel panel-dark">
+        <div class="panel-header"><span class="panel-title">📋 Recent Fleet Readings</span></div>
+        <div class="table-wrap">
+          <table class="ems-table" id="adminReadingsTable">
+            <thead><tr><th>Plant</th><th>Date</th><th>kWh</th><th>Peak kW</th><th>Del</th></tr></thead>
+            <tbody id="adminReadingsTbody"><tr><td colspan="5" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───── VIEW: DEVELOPER ───── -->
+  <section class="view" id="viewDeveloper">
+    <div class="role-guard" id="devGuard" style="display:none">
+      <span class="guard-icon">🔒</span><p>Developer access required</p>
+    </div>
+    <div id="devContent">
+      <div class="ems-grid-2">
+        <!-- Health Checks -->
+        <div class="ems-panel panel-dark">
+          <div class="panel-header"><span class="panel-title">🏥 System Health Checks</span></div>
+          <div id="healthChecks" class="health-list">Loading…</div>
+          <button class="form-btn secondary" style="margin-top:8px" id="btnHealthRefresh">↺ Refresh</button>
+        </div>
+
+        <!-- Fault Classification -->
+        <div class="ems-panel panel-dark">
+          <div class="panel-header"><span class="panel-title">⚠ Fault Classification</span>
+            <select class="ctrl-select" id="faultPlantSelect"></select>
+          </div>
+          <div id="faultList" class="fault-list">Select a plant above</div>
+          <button class="form-btn secondary" style="margin-top:8px" id="btnSimFault">🔥 Simulate Fault</button>
+        </div>
+      </div>
+
+      <!-- Telemetry Chart -->
+      <div class="ems-panel panel-dark">
+        <div class="panel-header">
+          <span class="panel-title">📡 Inverter Power Telemetry</span>
+          <select class="ctrl-select" id="telemetryPlantSelect"></select>
+        </div>
+        <canvas id="telemetryChart" height="90"></canvas>
+      </div>
+
+      <!-- Raw JSON Viewer -->
+      <div class="ems-panel panel-dark">
+        <div class="panel-header">
+          <span class="panel-title">🔍 Raw Telemetry Payload</span>
+          <button class="form-btn secondary" id="btnFetchRaw" style="padding:4px 10px">Fetch</button>
+        </div>
+        <pre id="rawJsonViewer" class="json-viewer">Click "Fetch" to load raw telemetry…</pre>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
