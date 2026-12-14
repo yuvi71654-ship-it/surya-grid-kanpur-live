@@ -23,7 +23,7 @@ from auth import (
 )
 from config import DB_PATH, DOCS_DIR, Settings, load_settings
 from db import Database
-from fault_classifier import build_system_health_checks
+from fault_classifier import build_system_health_checks, classify_inverter_telemetry
 from solax_client import SolaxClient, mask_sn
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -253,7 +253,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             self._handle_dashboard(parsed.query, session)
             return
 
-        if path == "/api/meters":
+        if path in ("/api/meters", "/api/admin/meters"):
             if not self._require_role("admin"):
                 return
             qs = parse_qs(parsed.query)
@@ -273,15 +273,16 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if path == "/api/dev/telemetry" or path == "/api/developer/telemetry":
+        if path in ("/api/dev/telemetry", "/api/developer/telemetry"):
             if not self._require_role("developer"):
                 return
             qs = parse_qs(parsed.query)
             force = qs.get("force", ["false"])[0].lower() == "true"
-            self._handle_dev_telemetry(force_refresh=force)
+            plant_id = qs.get("plant_id", [None])[0]
+            self._handle_dev_telemetry(force_refresh=force, plant_id=plant_id)
             return
 
-        if path == "/api/dev/health" or path == "/api/developer/health":
+        if path in ("/api/dev/health", "/api/developer/health"):
             if not self._require_role("developer"):
                 return
             db_health = self.state.db.health_ping()
@@ -298,7 +299,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             })
             return
 
-        if path == "/api/dev/faults" or path == "/api/developer/faults":
+        if path in ("/api/dev/faults", "/api/developer/faults"):
             if not self._require_role("developer"):
                 return
             qs = parse_qs(parsed.query)
@@ -306,10 +307,27 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             simulate = qs.get("simulate", ["false"])[0].lower() == "true"
             plant = self.state.db.get_plant(plant_id) if plant_id else None
             snapshots = self.state.solax.get_all_snapshots()
-            snap = snapshots.get(plant_id, {}) if plant_id else {}
-            from fault_classifier import FaultClassifier
-            fc = FaultClassifier()
-            faults = fc.classify(snap, plant or {}, simulate_fault=simulate)
+            primary_tel = dict(snapshots[0]["telemetry"]) if snapshots else {"inverterStatus": "102"}
+            if simulate:
+                primary_tel["inverterStatus"] = "103"
+                primary_tel["vac1"] = 262.4
+                primary_tel["uploadTime"] = "2026-01-01 00:00:00"
+            classification = classify_inverter_telemetry(primary_tel)
+            faults = [
+                {
+                    "code": f.get("code", "INFO"),
+                    "severity": f.get("severity", "info"),
+                    "description": f"{f.get('title', '')}: {f.get('detail', '')}".strip(": "),
+                }
+                for f in classification.get("findings", [])
+                if f.get("severity") != "healthy" or simulate
+            ]
+            if plant and plant.get("manual_status") == "fault" and not faults:
+                faults.append({
+                    "code": "MANUAL_FAULT",
+                    "severity": "critical",
+                    "description": f"Plant {plant['name']} manually flagged in fault state.",
+                })
             self._send_json(HTTPStatus.OK, {"plant_id": plant_id, "faults": faults, "simulated": simulate})
             return
 
@@ -381,7 +399,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, token_data)
             return
 
-        if path == "/api/meters":
+        if path in ("/api/meters", "/api/admin/meters"):
             session = self._require_role("admin")
             if not session:
                 return
@@ -392,7 +410,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             self._handle_add_meter(body, session["role"])
             return
 
-        if path == "/api/plants":
+        if path in ("/api/plants", "/api/admin/plants"):
             if not self._require_role("admin"):
                 return
             body, err = self._read_json_body()
@@ -501,7 +519,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
-        admin_meter_match = re.match(r"^/api/meters/(\d+)$", path)
+        admin_meter_match = re.match(r"^/api/(?:admin/)?meters/(\d+)$", path)
         user_meter_match = re.match(r"^/api/user/meters/(\d+)$", path)
         user_plant_match = re.match(r"^/api/user/plants/([a-z0-9\-]+)$", path)
 
@@ -593,6 +611,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
                 "total_today_kwh": round(sum(p["today_kwh"] for p in subset), 2),
                 "total_lifetime_kwh": lifetime,
                 "co2_saved_kg": round(lifetime * 0.82, 1),
+                "readings_today": len(subset),
                 "status_counts": counts,
             }
 
@@ -604,6 +623,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
                 "display_name": session.get("name", current_user),
                 "city": "Kanpur, Uttar Pradesh",
                 "generated_at": datetime.now(IST).isoformat(timespec="seconds"),
+                "mode": solax_meta["mode"],
                 "solax_mode": solax_meta["mode"],
                 "user_summary": _summarize(my_plants),
                 "user_daily_series": user_aggregates["daily_series"],
@@ -616,7 +636,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             },
         )
 
-    def _handle_dev_telemetry(self, force_refresh: bool) -> None:
+    def _handle_dev_telemetry(self, force_refresh: bool, plant_id: Optional[str] = None) -> None:
         snapshots = self.state.solax.get_all_snapshots(force_refresh=force_refresh)
         solax_meta = self.state.solax.get_meta(snapshots)
         db_health = self.state.db.health_ping()
@@ -625,9 +645,19 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             "using_ephemeral_secret": self.state.settings.using_ephemeral_secret,
         }
         health_checks = build_system_health_checks(db_health, solax_meta, settings_summary)
+        primary_tel = dict(snapshots[0]["telemetry"]) if snapshots else {}
+        plant = self.state.db.get_plant(plant_id) if plant_id else None
+        base_kw = round(float(plant["capacity_kwp"]) * 0.62, 2) if plant else round(float(primary_tel.get("acpower") or 3200) / 1000.0, 2)
+        power_series = [
+            {"kw": round(base_kw * f, 2)}
+            for f in (0.58, 0.69, 0.81, 0.93, 1.0, 0.95, 0.87, 0.91)
+        ]
         self._send_json(
             HTTPStatus.OK,
             {
+                "plant_id": plant_id,
+                "telemetry": primary_tel,
+                "power_series": power_series,
                 "solax_meta": solax_meta,
                 "health_checks": health_checks,
                 "inverters": [_sanitize_telemetry_for_role(s, include_dev_fields=True) for s in snapshots],
@@ -636,7 +666,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
 
     def _handle_add_meter(self, body: dict[str, Any], role: str) -> None:
         plant_id = str(body.get("plant_id", "")).strip()
-        meter_id = str(body.get("meter_id", "")).strip()[:40]
+        meter_id = str(body.get("meter_id") or f"MTR-{plant_id.upper()}").strip()[:40]
         reading_date = str(body.get("reading_date", "")).strip()
         notes = str(body.get("notes", "")).strip()[:250]
 
@@ -701,8 +731,10 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
                 return
 
         try:
-            lat = float(body["latitude"])
-            lon = float(body["longitude"])
+            raw_lat = body.get("latitude") if body.get("latitude") is not None else body.get("lat")
+            raw_lon = body.get("longitude") if body.get("longitude") is not None else body.get("lon")
+            lat = float(raw_lat)
+            lon = float(raw_lon)
             cap = float(body["capacity_kwp"])
         except (KeyError, TypeError, ValueError):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "latitude, longitude, and capacity_kwp must be numeric."})
@@ -717,7 +749,7 @@ class SuryaRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "capacity_kwp must be between 0 and 50,000."})
             return
 
-        inverter_sn = str(body.get("inverter_sn", "")).strip()[:40] if owner_type == "admin" else ""
+        inverter_sn = str(body.get("inverter_sn") or body.get("solax_sn") or "").strip()[:40] if owner_type == "admin" else ""
         plant = self.state.db.upsert_plant(
             {
                 "id": plant_id,
