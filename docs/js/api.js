@@ -1,4 +1,5 @@
-import { getApiBaseUrl } from "./config.js";
+import { getApiBaseUrl, isDemoMode } from "./config.js";
+import { handleDemoApi } from "./demo_store.js";
 
 const TOKEN_STORAGE_KEY = "surya_grid_auth_token";
 const ROLE_STORAGE_KEY  = "surya_grid_auth_role";
@@ -21,6 +22,10 @@ export function setStoredAuth(token, role) {
 }
 
 export async function apiRequest(path, options = {}) {
+  if (isDemoMode()) {
+    return handleDemoApi(path, options);
+  }
+
   const baseUrl = getApiBaseUrl();
   const { token } = getStoredAuth();
 
@@ -32,13 +37,21 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
-  const payload  = await response.json().catch(() => ({}));
+  try {
+    const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
+    const payload  = await response.json().catch(() => ({}));
 
-  if (!response.ok) {
-    const err  = new Error(payload.error || `HTTP ${response.status}`);
-    err.status = response.status;
+    if (!response.ok) {
+      const err  = new Error(payload.error || `HTTP ${response.status}`);
+      err.status = response.status;
+      throw err;
+    }
+    return payload;
+  } catch (err) {
+    // On static hosts without a reachable API, gracefully fall back to client-side demo store
+    if (!err.status && window.location.hostname !== "127.0.0.1" && window.location.hostname !== "localhost") {
+      return handleDemoApi(path, options);
+    }
     throw err;
   }
-  return payload;
 }
