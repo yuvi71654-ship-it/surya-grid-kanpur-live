@@ -182,7 +182,7 @@ function renderDashboard(data) {
   renderOverviewStatus(displaySummary, cityPlants);
   renderDailyGenPanel(dailySeries, userDailySeries);
   renderCharts(dailySeries, userDailySeries);
-  renderModePill(data.mode);
+  renderModePill(data.mode || data.solax_mode);
 
   if (isUser) {
     renderMyPlantSection(myPlants, userSummary, userDailySeries);
@@ -214,7 +214,7 @@ function renderModePill(mode) {
 
 // ══════════════ OVERVIEW STATUS ══════════════
 function renderOverviewStatus(summary, plants) {
-  const online = plants.filter(p => p.status === "online" || p.today_kwh > 0).length;
+  const online = plants.filter(p => p.status === "online" || p.status === "normal" || p.today_kwh > 0).length;
   const totalKw = (summary.total_capacity_kwp || 0);
   const todayKwh = (summary.total_today_kwh || 0);
   const utilPct = totalKw > 0 ? Math.min(100, (todayKwh / (totalKw * 5)) * 100) : 0;
@@ -226,7 +226,7 @@ function renderOverviewStatus(summary, plants) {
   setText("connectedCount", plants.length);
   setText("cntInverters", plants.length);
   setText("cntOnline", online);
-  setText("cntReadings", summary.readings_today || 0);
+  setText("cntReadings", summary.readings_today ?? plants.length);
 
   // Carbon
   const co2 = (todayKwh * KWH_TO_CO2).toFixed(2);
@@ -269,13 +269,17 @@ function renderOverviewStatus(summary, plants) {
   setText("fireFooter", "Last checked: " + new Date().toLocaleTimeString());
 }
 
+function getSeriesDate(d) {
+  return String(d?.date || d?.reading_date || "");
+}
+
 function groupByMonth(series) {
   const now = new Date();
   const thisMonth = now.getMonth();
   const thisYear = now.getFullYear();
   let thisM = 0, lastM = 0;
-  series.forEach(d => {
-    const dt = new Date(d.date);
+  (series || []).forEach(d => {
+    const dt = new Date(getSeriesDate(d));
     if (dt.getFullYear() === thisYear && dt.getMonth() === thisMonth) thisM += d.total_kwh || 0;
     if (dt.getFullYear() === thisYear && dt.getMonth() === thisMonth - 1) lastM += d.total_kwh || 0;
   });
@@ -284,8 +288,8 @@ function groupByMonth(series) {
 
 // ══════════════ DAILY GEN PANEL ══════════════
 function renderDailyGenPanel(series, userSeries) {
-  const displaySeries = state.role === "user" ? userSeries : series;
-  const sorted = [...displaySeries].sort((a, b) => b.date.localeCompare(a.date));
+  const displaySeries = (state.role === "user" && userSeries?.length) ? userSeries : (series || []);
+  const sorted = [...displaySeries].sort((a, b) => getSeriesDate(b).localeCompare(getSeriesDate(a)));
   const today = sorted[0]?.total_kwh || 0;
   const yesterday = sorted[1]?.total_kwh || 0;
   const diff = today - yesterday;
@@ -298,9 +302,9 @@ function renderDailyGenPanel(series, userSeries) {
 
 // ══════════════ CHARTS ══════════════
 function renderCharts(series, userSeries) {
-  const displaySeries = state.role === "user" ? userSeries : series;
-  const sorted = [...displaySeries].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
-  const labels = sorted.map(d => d.date.slice(5));
+  const displaySeries = (state.role === "user" && userSeries?.length) ? userSeries : (series || []);
+  const sorted = [...displaySeries].sort((a, b) => getSeriesDate(a).localeCompare(getSeriesDate(b))).slice(-14);
+  const labels = sorted.map(d => getSeriesDate(d).slice(5));
   const todayVals = sorted.map(d => d.total_kwh || 0);
   const yesterVals = sorted.map((d, i) => (sorted[i - 1]?.total_kwh || 0));
 
@@ -343,7 +347,7 @@ function renderCharts(series, userSeries) {
   makeOrUpdateChart("dailyBarChart", {
     type: "bar",
     data: {
-      labels: sorted.slice(-7).map(d => d.date.slice(5)),
+      labels: sorted.slice(-7).map(d => getSeriesDate(d).slice(5)),
       datasets: [{ label: "kWh", data: sorted.slice(-7).map(d => d.total_kwh || 0), backgroundColor: "rgba(0,229,255,0.5)", borderRadius: 3 }],
     },
     options: chartOptions(),
@@ -352,7 +356,7 @@ function renderCharts(series, userSeries) {
   makeOrUpdateChart("trendLineChart", {
     type: "line",
     data: {
-      labels: sorted.slice(-7).map(d => d.date.slice(5)),
+      labels: sorted.slice(-7).map(d => getSeriesDate(d).slice(5)),
       datasets: [{ label: "kWh", data: sorted.slice(-7).map(d => d.total_kwh || 0), borderColor: "#00e5ff", fill: false, tension: 0.4, pointRadius: 2 }],
     },
     options: chartOptions(),
@@ -439,7 +443,7 @@ function renderMyPlantSection(myPlants, userSummary, userDailySeries) {
     setText("psrZone", plant.zone || "—");
     setText("psrCap", (plant.capacity_kwp || 0) + " kWp");
     setText("psrStatus", plant.status || "unknown");
-    setText("psrLast", plant.last_reading_date || "—");
+    setText("psrLast", plant.last_reading_date || (plant.last_updated ? plant.last_updated.slice(0, 10) : "—"));
 
     loadMyReadings(plant.id);
     renderMyChart(userDailySeries);
@@ -481,11 +485,11 @@ async function loadMyReadings(plantId) {
 }
 
 function renderMyChart(userDailySeries) {
-  const sorted = [...userDailySeries].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+  const sorted = [...(userDailySeries || [])].sort((a, b) => getSeriesDate(a).localeCompare(getSeriesDate(b))).slice(-14);
   makeOrUpdateChart("myEnergyChart", {
     type: "bar",
     data: {
-      labels: sorted.map(d => d.date.slice(5)),
+      labels: sorted.map(d => getSeriesDate(d).slice(5)),
       datasets: [{ label: "My kWh", data: sorted.map(d => d.total_kwh || 0), backgroundColor: "rgba(0,230,118,0.6)", borderRadius: 3 }],
     },
     options: chartOptions(),
@@ -501,6 +505,7 @@ function setupMyPlantForms() {
     e.preventDefault();
     const payload = {
       plant_id: state.myPlantId,
+      meter_id: `MTR-${String(state.myPlantId || "USER").toUpperCase()}`,
       reading_date: document.getElementById("meterDate").value,
       energy_kwh: parseFloat(document.getElementById("meterKwh").value),
       peak_kw: parseFloat(document.getElementById("meterPeak").value) || null,
@@ -516,13 +521,19 @@ function setupMyPlantForms() {
 
   document.getElementById("registerPlantForm").onsubmit = async (e) => {
     e.preventDefault();
+    const latVal = parseFloat(document.getElementById("rpLat").value) || 26.46;
+    const lonVal = parseFloat(document.getElementById("rpLon").value) || 80.33;
+    const snVal = document.getElementById("rpSolax").value || "";
     const payload = {
       name: document.getElementById("rpName").value,
       zone: document.getElementById("rpZone").value,
       capacity_kwp: parseFloat(document.getElementById("rpCap").value) || 1,
-      lat: parseFloat(document.getElementById("rpLat").value) || 26.46,
-      lon: parseFloat(document.getElementById("rpLon").value) || 80.33,
-      solax_sn: document.getElementById("rpSolax").value || null,
+      latitude: latVal,
+      longitude: lonVal,
+      lat: latVal,
+      lon: lonVal,
+      inverter_sn: snVal,
+      solax_sn: snVal || null,
     };
     try {
       await apiRequest("/api/user/plants", { method: "POST", body: JSON.stringify(payload) });
@@ -579,7 +590,7 @@ function renderAdminSection(plants, dailySeries) {
       <td>${p.zone || "—"}</td>
       <td>${(p.capacity_kwp || 0).toFixed(1)}</td>
       <td class="cyan">${fmt(p.today_kwh || 0)}</td>
-      <td><span class="status-badge ${p.status === "online" || p.today_kwh > 0 ? "green" : "red"}">${p.status || "unknown"}</span></td>
+      <td><span class="status-badge ${p.status === "online" || p.status === "normal" || p.today_kwh > 0 ? "green" : "red"}">${p.status || "unknown"}</span></td>
     </tr>`).join("");
 
   // Plant select dropdowns
@@ -614,8 +625,10 @@ async function loadAdminReadings() {
 function setupAdminForms(plants) {
   document.getElementById("adminMeterForm").onsubmit = async (e) => {
     e.preventDefault();
+    const pid = document.getElementById("adminPlantSelect").value;
     const payload = {
-      plant_id: document.getElementById("adminPlantSelect").value,
+      plant_id: pid,
+      meter_id: `MTR-${String(pid || "SYS").toUpperCase()}`,
       reading_date: document.getElementById("adminMeterDate").value,
       energy_kwh: parseFloat(document.getElementById("adminMeterKwh").value),
       peak_kw: parseFloat(document.getElementById("adminMeterPeak").value) || null,
@@ -633,14 +646,20 @@ function setupAdminForms(plants) {
 
   document.getElementById("adminAddPlantForm").onsubmit = async (e) => {
     e.preventDefault();
+    const latVal = parseFloat(document.getElementById("apLat").value) || 26.46;
+    const lonVal = parseFloat(document.getElementById("apLon").value) || 80.33;
+    const snVal = document.getElementById("apSolax").value || "";
     const payload = {
       id: document.getElementById("apId").value,
       name: document.getElementById("apName").value,
       zone: document.getElementById("apZone").value,
       capacity_kwp: parseFloat(document.getElementById("apCap").value) || 1,
-      lat: parseFloat(document.getElementById("apLat").value) || 26.46,
-      lon: parseFloat(document.getElementById("apLon").value) || 80.33,
-      solax_sn: document.getElementById("apSolax").value || null,
+      latitude: latVal,
+      longitude: lonVal,
+      lat: latVal,
+      lon: lonVal,
+      inverter_sn: snVal,
+      solax_sn: snVal || null,
     };
     try {
       await apiRequest("/api/admin/plants", { method: "POST", body: JSON.stringify(payload) });
@@ -796,9 +815,11 @@ function updateMapMarkers(plants) {
   state.markers = [];
 
   plants.forEach(p => {
-    if (!p.lat || !p.lon) return;
+    const lat = p.lat ?? p.latitude;
+    const lon = p.lon ?? p.longitude;
+    if (!lat || !lon) return;
     const isMine = p.is_mine;
-    const online = (p.status === "online") || (p.today_kwh > 0);
+    const online = (p.status === "online" || p.status === "normal") || (p.today_kwh > 0);
     const color = isMine ? "#00e676" : online ? "#00e5ff" : "#ff5252";
 
     const icon = L.divIcon({
@@ -808,7 +829,7 @@ function updateMapMarkers(plants) {
       iconAnchor: [7, 7],
     });
 
-    const marker = L.marker([p.lat, p.lon], { icon })
+    const marker = L.marker([lat, lon], { icon })
       .addTo(map)
       .bindPopup(`
         <div style="font-family:sans-serif;min-width:160px">
@@ -830,7 +851,7 @@ function renderZoneCards(plants, filterZone) {
     const zPlants = plants.filter(p => p.zone === zone);
     const totalKwh = zPlants.reduce((s, p) => s + (p.today_kwh || 0), 0);
     const totalCap = zPlants.reduce((s, p) => s + (p.capacity_kwp || 0), 0);
-    const online = zPlants.filter(p => (p.today_kwh || 0) > 0).length;
+    const online = zPlants.filter(p => p.status === "online" || p.status === "normal" || (p.today_kwh || 0) > 0).length;
     return `
       <div class="zone-card">
         <div class="zone-header">
@@ -839,7 +860,7 @@ function renderZoneCards(plants, filterZone) {
         </div>
         <div class="zone-plants">
           ${zPlants.map(p => `
-            <span class="zone-plant-pill ${(p.today_kwh || 0) > 0 ? "online" : "offline"}">
+            <span class="zone-plant-pill ${(p.status === "online" || p.status === "normal" || (p.today_kwh || 0) > 0) ? "online" : "offline"}">
               ${p.name}
             </span>`).join("")}
         </div>
